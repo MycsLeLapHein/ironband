@@ -4,6 +4,49 @@
 
 Application web installable (PWA) pour la prise de masse et le renforcement au poids du corps. 100 % statique : HTML, CSS, JavaScript, sans build ni dépendance. Prête pour GitHub Pages et l’installation depuis Google Chrome sur Android.
 
+**En ligne :** https://mycslelaphein.github.io/ironband/  
+**Code :** https://github.com/MycsLeLapHein/ironband  
+**Version :** 1.3.0 — mode Calisthénie
+
+---
+
+## Sommaire
+
+1. [Nouveautés 1.3.0](#nouveautés-130)
+2. [Deux modes, une seule app](#1-deux-modes-une-seule-app)
+3. [Carnet de charges / niveaux](#2-carnet-de-charges--niveaux)
+4. [Hors-ligne et GIFs](#3-hors-ligne-et-gifs)
+5. [Déploiement sur GitHub Pages](#4-déploiement-sur-github-pages)
+6. [Installation et mise à jour](#5-installation-smartphone)
+7. [Données locales](#6-données-locales)
+8. [Bibliothèque et crédits](#7-bibliothèque-et-crédits)
+9. [Structure](#8-structure)
+10. [Personnalisation](#9-personnalisation)
+11. [Notes techniques](#10-notes-techniques)
+12. [Dépannage](#11-dépannage)
+13. [Changelog](#12-changelog)
+14. [Licence](#13-licence)
+
+---
+
+## Nouveautés 1.3.0
+
+- **Mode Calisthénie** : un bouton sous l’en-tête bascule entre `Kettlebell · Bandes` et `Calisthénie`.
+- **45 exercices au poids du corps** avec de vrais GIFs : **31 sans matériel**, **14 avec matériel** (barre fixe, banc, mur).
+- **Thème visuel dédié** : vert émeraude + cyan pour la calisthénie, orange + bleu/violet pour le kettlebell/bandes. Le mode actif, les blocs, les badges, les boutons et le minuteur changent de couleur.
+- **Carnet de niveaux** adapté : poids du corps, assisté élastique, lesté +5 kg, lesté +10 kg.
+- **Plans et volumes Cali** : 2+1, 3+2, 4+2 et 5+3 (sans matériel + avec matériel), avec les mêmes durées de 15/30/45/60 min.
+- **Progression séparée** : les séances, séries et validations Iron et Cali sont indépendantes.
+- **Hors-ligne étendu** : 93 GIFs au total, dont les 45 nouveaux.
+
+### Démarrage rapide
+
+1. Ouvre https://mycslelaphein.github.io/ironband/.
+2. Choisis le mode (`Kettlebell · Bandes` ou `Calisthénie`).
+3. Choisis une durée (15/30/45/60 min), puis une séance.
+4. Appuie sur **« Mode séance guidée »** pour être guidé série par série, ou coche les séries manuellement.
+5. Sur Android, installe l’app via le bouton **« Installer l’app »**.
+
 ---
 
 ## 1. Deux modes, une seule app
@@ -122,6 +165,16 @@ const CACHE_VERSION = 'ironband-v1.3.1';
 - **Chrome Android** : menu **⋮ → Installer l’application**, ou le bouton « Installer l’app ».
 - **iPhone/iPad** : Safari → Partager → « Sur l’écran d’accueil ».
 
+### Mise à jour de l’app installée
+
+L’application se met à jour via son service worker (`ironband-v1.3.0`) :
+
+1. Garde l’app ouverte quelques secondes avec une connexion réseau.
+2. Ferme-la puis rouvre-la (ou recharge deux fois la page dans le navigateur).
+3. Le mode Calisthénie, le thème vert/cyan et les 45 nouveaux exercices apparaissent.
+
+Le cache des GIFs est conservé entre les versions. **Ne supprime pas les données du site** si tu veux garder tes séries et tes charges : cela efface aussi la progression locale. En cas de blocage, utilise « Réinitialiser mes données locales » depuis l’onglet Programme, en connaissance de cause.
+
 ---
 
 ## 6. Données locales
@@ -189,7 +242,53 @@ ironband/
 
 ---
 
-## 11. Licence
+## 11. Dépannage
+
+| Problème | Solution |
+|---|---|
+| **Le mode Calisthénie n’apparaît pas** | Recharge la page (deux fois si nécessaire). L’ancienne version 1.2.x est peut-être encore servie par le service worker. |
+| **Les couleurs sont encore orange** | Vérifie que le bouton `Calisthénie` est actif et que le sous-titre affiche « Calisthénie · 70 % sans matériel / 30 % avec matériel ». |
+| **Un GIF ne s’affiche pas** | Ouvre la feuille « GIFs hors-ligne » (bouton nuage) et télécharge les 93 GIFs. En attendant, un encart de secours affiche la position de départ. |
+| **Mes séries ont disparu** | Les séances sont séparées par mode et par variante A/B/C. Vérifie le mode, la durée et la variante. Les données restent dans le même navigateur/profil. |
+| **« Installer l’app » absent** | Le bouton n’apparaît qu’en HTTPS, sur Chrome/Edge, et si l’app n’est pas déjà installée. |
+| **Page GitHub Pages introuvable** | Utilise l’URL exacte `https://mycslelaphein.github.io/ironband/` (minuscules). |
+| **L’app ne démarre pas hors-ligne** | Ouvre-la une première fois en ligne après la mise à jour, puis télécharge les GIFs. |
+
+---
+
+## 12. Changelog
+
+### 1.3.0 — décembre 2026
+
+- Ajout du **mode Calisthénie** (45 exercices, 31 sans matériel / 14 avec).
+- Sélecteur de mode, thème vert/cyan, plans et volumes Cali.
+- Carnet de **niveaux** (PDC, assisté, +5 kg, +10 kg).
+- Progression séparée par mode, bibliothèque et filtres adaptés.
+- Cache hors-ligne porté à **93 GIFs**.
+- README, manifest et service worker mis à jour.
+
+### 1.2.1
+
+- Zoom plein écran des GIFs depuis la séance, la bibliothèque et le mode guidé.
+- Lightbox avec bouton « Voir la technique » et fermeture par `Échap`.
+
+### 1.2.0
+
+- Carnet de charges kettlebell/bandes avec notes et rappel de la dernière fois.
+- Cache dédié des GIFs et pré-téléchargement en un clic.
+
+### 1.1.0
+
+- Mode séance guidée plein écran (repos automatique, Wake Lock, vibration).
+- Logo IronBand et identité visuelle.
+
+### 1.0.0
+
+- Programme 7 jours, 50 exercices, 4 durées, 3 variantes, PWA installable.
+
+---
+
+## 13. Licence
 
 - Code et textes : MIT — voir `LICENSE`.
 - Médias GIF/miniatures : © Gym visual via `hasaneyldrm/exercises-dataset`.
