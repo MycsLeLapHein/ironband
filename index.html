@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>IronBand — Prise de masse Kettlebell &amp; Bandes</title>
-  <meta name="description" content="IronBand : programme hybride de prise de masse, 70 % kettlebell et 30 % bandes élastiques. 50 exercices, carnet de charges, séances guidées de 15 à 60 minutes et GIFs disponibles hors-ligne.">
+  <meta name="description" content="IronBand : programme hybride kettlebell & bandes (70/30) et mode calisthénie avec/sans matériel. 95 exercices, carnet de charges, séances guidées de 15 à 60 minutes et GIFs hors-ligne.">
 
   <!-- PWA / Chrome Android -->
   <meta name="theme-color" content="#0f1115">
@@ -18,6 +18,13 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <script>
+    // Évite un flash orange si l’utilisateur est en mode Calisthénie
+    try {
+      var savedMode = JSON.parse(localStorage.getItem('ironband.v1') || '{}');
+      if (savedMode && savedMode.mode === 'cali') document.documentElement.dataset.mode = 'cali';
+    } catch (e) { /* ignore */ }
+  </script>
   <link rel="stylesheet" href="./css/app.css">
 </head>
 <body>
@@ -29,7 +36,7 @@
         <img class="logo-img" src="./icons/ironband-mark.png" width="42" height="42" alt="" decoding="async">
         <div class="brand-text">
           <h1><span class="brand-iron">Iron</span><span class="brand-band">Band</span></h1>
-          <p><span class="sub-full">Prise de masse · 70&nbsp;% Kettlebell / 30&nbsp;% Bandes</span><span class="sub-short">Prise de masse · 70&nbsp;% KB / 30&nbsp;% Bandes</span></p>
+          <p><span id="brandSubtitle"><span class="sub-full">Prise de masse · 70&nbsp;% Kettlebell / 30&nbsp;% Bandes</span><span class="sub-short">Prise de masse · 70&nbsp;% KB / 30&nbsp;% Bandes</span></span></p>
         </div>
       </div>
       <div class="topbar-actions">
@@ -44,6 +51,17 @@
         </button>
       </div>
     </header>
+
+    <section class="mode-switch" id="modeSwitch" aria-label="Choisir le mode d’entraînement">
+      <button type="button" class="mode-btn is-active" data-act="mode" data-mode="iron" aria-pressed="true">
+        <span class="mode-ic mode-ic-iron" aria-hidden="true">KB</span>
+        <span class="mode-txt"><b>Kettlebell · Bandes</b><small>Force &amp; volume</small></span>
+      </button>
+      <button type="button" class="mode-btn" data-act="mode" data-mode="cali" aria-pressed="false">
+        <span class="mode-ic mode-ic-cali" aria-hidden="true">CALI</span>
+        <span class="mode-txt"><b>Calisthénie</b><small>Sans · avec matériel</small></span>
+      </button>
+    </section>
 
     <section class="quote" id="quoteBanner" aria-label="Le mot du jour">
       <div class="quote-head">
@@ -160,6 +178,7 @@
   </noscript>
 
   <script src="./js/data.js" defer></script>
+  <script src="./js/cali-data.js" defer></script>
   <script src="./js/app.js" defer></script>
 </body>
 </html>
