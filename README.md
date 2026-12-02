@@ -4,8 +4,6 @@
 
 Application web installable (PWA) pour la prise de masse et le renforcement au poids du corps. 100 % statique : HTML, CSS, JavaScript, sans build ni dépendance. Prête pour GitHub Pages et l’installation depuis Google Chrome sur Android.
 
-**En ligne :** https://mycslelaphein.github.io/ironband/
-
 ---
 
 ## 1. Deux modes, une seule app
