@@ -6,7 +6,7 @@
    Pour publier une mise à jour : incrémente CACHE_VERSION.
    ========================================================================= */
 
-const CACHE_VERSION = 'ironband-v1.2.1';
+const CACHE_VERSION = 'ironband-v1.3.0';
 const RUNTIME_CACHE = 'ironband-runtime';
 const GIF_CACHE = 'ironband-gifs-v1';
 const GIF_HOST = 'raw.githubusercontent.com';
@@ -16,6 +16,7 @@ const PRECACHE_URLS = [
   './index.html',
   './css/app.css',
   './js/data.js',
+  './js/cali-data.js',
   './js/app.js',
   './manifest.json',
   './icons/favicon.svg',
