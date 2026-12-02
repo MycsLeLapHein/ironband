@@ -9,10 +9,11 @@
 
 const STORE_KEY = 'ironband.v1';
 const LEGACY_STORE_KEYS = ['ketofit.v1', 'kettleband.v1'];
-const APP_VERSION = '1.2.1';
+const APP_VERSION = '1.3.0';
 
 const GIF_CACHE_NAME = 'ironband-gifs-v1';
-const GIF_URLS = [...new Set(EXERCISES.map((ex) => GIF_BASE + ex.gif))];
+const ALL_EXERCISES = [...EXERCISES, ...CALI_EXERCISES];
+const GIF_URLS = [...new Set(ALL_EXERCISES.map((ex) => GIF_BASE + ex.gif))];
 
 const DURATIONS = [
   {
@@ -39,7 +40,7 @@ const MUSCLES = ['Tous', 'Pectoraux', 'Dos', 'Épaules', 'Bras', 'Jambes & Fessi
 
 const RING_C = 2 * Math.PI * 44;
 
-const byId = Object.fromEntries(EXERCISES.map((e) => [e.id, e]));
+const byId = Object.fromEntries(ALL_EXERCISES.map((e) => [e.id, e]));
 
 /* ------------------------------- Utilitaires ---------------------------- */
 
@@ -114,6 +115,7 @@ function mulberry32(seed) {
 /* --------------------------------- État --------------------------------- */
 
 const state = {
+  mode: 'iron',
   duration: 30,
   variant: 'A',
   selectedDay: null,
@@ -126,6 +128,57 @@ const state = {
   loads: {},
   installHidden: false
 };
+
+const MODE_META = {
+  iron: {
+    label: 'Kettlebell · Bandes',
+    short: 'Kettlebell / Bandes',
+    subtitle: 'Prise de masse · 70 % Kettlebell / 30 % Bandes',
+    subtitleShort: 'Prise de masse · 70 % KB / 30 % Bandes'
+  },
+  cali: {
+    label: 'Calisthénie',
+    short: 'Calisthénie',
+    subtitle: 'Calisthénie · 70 % sans matériel / 30 % avec matériel',
+    subtitleShort: 'Calisthénie · 70 % sans / 30 % avec matériel'
+  }
+};
+
+function isCali() {
+  return state.mode === 'cali';
+}
+
+function activePlans() {
+  return isCali() ? PLANS_CALI : PLANS;
+}
+
+function planFor(dayId) {
+  return activePlans()[dayId];
+}
+
+function exercisePool() {
+  return isCali() ? CALI_EXERCISES : EXERCISES;
+}
+
+function muscleFilters() {
+  return isCali()
+    ? ['Tous', 'Pectoraux', 'Dos', 'Épaules', 'Bras', 'Jambes & Fessiers', 'Gainage', 'Full body']
+    : MUSCLES;
+}
+
+function equipmentLabelOf(ex) {
+  if (ex.equipment === 'kb') return 'Kettlebell';
+  if (ex.equipment === 'band') return 'Bandes';
+  if (ex.equipment === 'gear') return 'Avec matériel';
+  return 'Sans matériel';
+}
+
+function badgeClassOf(ex) {
+  if (ex.equipment === 'kb') return 'kb';
+  if (ex.equipment === 'band') return 'band';
+  if (ex.equipment === 'gear') return 'cali-gear';
+  return 'cali-none';
+}
 
 const offline = {
   total: GIF_URLS.length,
@@ -161,6 +214,7 @@ function loadState() {
     if (!saved || typeof saved !== 'object') return;
     if (DURATIONS.some((d) => d.min === saved.duration)) state.duration = saved.duration;
     if (['A', 'B', 'C'].includes(saved.variant)) state.variant = saved.variant;
+    if (['iron', 'cali'].includes(saved.mode)) state.mode = saved.mode;
     if (typeof saved.selectedDay === 'string') state.selectedDay = saved.selectedDay;
     if (typeof saved.selectedDayDate === 'string') state.selectedDayDate = saved.selectedDayDate;
     if (saved.quote && typeof saved.quote === 'object') {
@@ -191,7 +245,8 @@ function pruneOldWeeks() {
   const allowed = recentWeekKeys(8);
   ['sessions', 'sets', 'done'].forEach((bucket) => {
     Object.keys(state[bucket]).forEach((key) => {
-      const week = key.split('|')[0];
+      const parts = key.split('|');
+      const week = parts[0] === 'cali' ? parts[1] : parts[0];
       if (!allowed.has(week)) delete state[bucket][key];
     });
   });
@@ -212,6 +267,10 @@ function currentLoad(exId) {
 function loadLabel(load) {
   if (!load || load.v == null) return '';
   if (load.eq === 'kb') return `KB ${load.v} kg`;
+  if (load.eq === 'cali') {
+    const level = CALI_LEVELS.find((l) => l.id === load.v);
+    return level ? level.label : 'Poids du corps';
+  }
   const band = bandById(load.v);
   return band ? `Bande ${band.label}` : 'Bande';
 }
@@ -224,13 +283,19 @@ function loadDateLabel(dateStr) {
   return new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' }).format(d);
 }
 
-function loadBadgeInner(load) {
+function loadBadgeInner(load, ex) {
   const label = loadLabel(load);
-  if (!label) return 'Première fois · note ta charge';
+  if (!label) return ex && ex.mode === 'cali' ? 'Première fois · note ton niveau' : 'Première fois · note ta charge';
   return `Dernière fois : <b>${esc(label)}</b> <span class="ll-date">· ${esc(loadDateLabel(load.date))}</span>`;
 }
 
 function loadChipsHTML(ex, load) {
+  if (ex.mode === 'cali') {
+    return CALI_LEVELS.map((level) => {
+      const active = load && load.v === level.id;
+      return `<button type="button" class="load-chip ${active ? 'is-active' : ''}" data-act="load" data-ex="${ex.id}" data-v="${level.id}" aria-pressed="${active}" title="${esc(level.label)}"><span class="dot" style="background:${level.color}"></span>${esc(level.short)}</button>`;
+    }).join('');
+  }
   if (ex.equipment === 'kb') {
     return KB_LOADS.map((kg) => {
       const active = load && load.v === kg;
@@ -245,24 +310,25 @@ function loadChipsHTML(ex, load) {
 
 function loadBlockHTML(ex, context = 'card') {
   const load = currentLoad(ex.id);
+  const isCaliEx = ex.mode === 'cali';
   const hasContent = load && (load.v != null || (typeof load.note === 'string' && load.note.trim()));
   const clear = hasContent
     ? `<button type="button" class="load-clear" data-act="clear-load" data-ex="${ex.id}" aria-label="Effacer la charge enregistrée" title="Effacer">×</button>`
     : '';
   return `
-    <div class="load-block" data-load-wrap="${ex.id}" data-context="${context}">
+    <div class="load-block ${isCaliEx ? 'cali' : ''}" data-load-wrap="${ex.id}" data-context="${context}">
       <div class="load-head">
-        <span class="load-title">Charge</span>
-        <span class="last-load ${load && load.v != null ? '' : 'is-empty'}">${loadBadgeInner(load)}</span>
+        <span class="load-title">${isCaliEx ? 'Niveau' : 'Charge'}</span>
+        <span class="last-load ${load && load.v != null ? '' : 'is-empty'}">${loadBadgeInner(load, ex)}</span>
       </div>
-      <div class="load-chips" role="group" aria-label="Choisir la charge pour ${esc(ex.name)}">
+      <div class="load-chips" role="group" aria-label="Choisir le niveau pour ${esc(ex.name)}">
         ${loadChipsHTML(ex, load)}
       </div>
       <div class="load-note-row">
         <input class="load-note-input" type="text" maxlength="80" data-ex="${ex.id}"
           value="${esc(load && load.note ? load.note : '')}"
-          placeholder="Reps exactes / remarque (ex. 10 reps propres)"
-          aria-label="Note de charge pour ${esc(ex.name)}" autocomplete="off">
+          placeholder="${isCaliEx ? 'Répétitions / remarque (ex. 12 propres)' : 'Reps exactes / remarque (ex. 10 reps propres)'}"
+          aria-label="Note pour ${esc(ex.name)}" autocomplete="off">
         ${clear}
       </div>
     </div>`;
@@ -284,7 +350,7 @@ function saveLoad(exId, value) {
   const liveInput = document.querySelector(`.load-note-input[data-ex="${exId}"]`);
   const note = liveInput ? liveInput.value.slice(0, 80) : (typeof prev.note === 'string' ? prev.note : '');
   state.loads[exId] = {
-    eq: ex.equipment,
+    eq: ex.mode === 'cali' ? 'cali' : ex.equipment,
     v: value,
     note,
     date: dateKey(),
@@ -308,7 +374,7 @@ function saveLoadNote(exId, note) {
   const prev = state.loads[exId];
   if (!prev && !clean.trim()) return;
   state.loads[exId] = {
-    eq: ex.equipment,
+    eq: ex.mode === 'cali' ? 'cali' : ex.equipment,
     v: prev ? prev.v : null,
     note: clean,
     date: dateKey(),
@@ -317,7 +383,7 @@ function saveLoadNote(exId, note) {
   saveState();
   $all(`[data-load-wrap="${exId}"] .last-load`).forEach((badge) => {
     const load = state.loads[exId];
-    badge.innerHTML = loadBadgeInner(load);
+    badge.innerHTML = loadBadgeInner(load, ex);
     badge.classList.toggle('is-empty', !loadLabel(load));
   });
 }
@@ -332,18 +398,24 @@ function weekKey() { return isoWeekKey(); }
 
 function currentDayId() {
   const today = dateKey();
-  if (state.selectedDay && state.selectedDayDate === today && PLANS[state.selectedDay]) {
+  if (state.selectedDay && state.selectedDayDate === today && planFor(state.selectedDay)) {
     return state.selectedDay;
   }
   return DAY_BY_DOW[new Date().getDay()];
 }
 
 function sessionKeyFor(dayId, duration, variant = state.variant) {
-  return `${weekKey()}|${dayId}|${duration.min}|${variant}`;
+  const base = `${weekKey()}|${dayId}|${duration.min}|${variant}`;
+  return isCali() ? `cali|${base}` : base;
 }
 
 function slotsFor(plan, duration) {
   const slots = [];
+  if (isCali()) {
+    plan.none.slice(0, duration.kb).forEach((focus) => slots.push({ equipment: 'none', focus }));
+    plan.gear.slice(0, duration.band).forEach((focus) => slots.push({ equipment: 'gear', focus }));
+    return slots;
+  }
   plan.kb.slice(0, duration.kb).forEach((focus) => slots.push({ equipment: 'kb', focus }));
   plan.band.slice(0, duration.band).forEach((focus) => slots.push({ equipment: 'band', focus }));
   return slots;
@@ -371,16 +443,17 @@ function familyOf(name) {
 }
 
 function generateSession(dayId, duration, { seed, exclude = [] } = {}) {
-  const plan = PLANS[dayId];
+  const plan = planFor(dayId);
   if (!plan || plan.rest) return null;
   const excludeSet = new Set(exclude);
   const rng = mulberry32((seed !== undefined ? seed : hashString(sessionKeyFor(dayId, duration))) >>> 0);
   const ids = [];
   const used = new Set();
   const usedFamilies = new Set();
+  const poolSource = exercisePool();
 
   for (const slot of slotsFor(plan, duration)) {
-    const pool = EXERCISES.filter((e) => e.equipment === slot.equipment && e.focus === slot.focus);
+    const pool = poolSource.filter((e) => e.equipment === slot.equipment && e.focus === slot.focus);
     let candidates = pool.filter((e) => !used.has(e.id) && !excludeSet.has(e.id));
     if (!candidates.length) candidates = pool.filter((e) => !used.has(e.id));
     if (!candidates.length) candidates = pool;
@@ -400,7 +473,7 @@ function generateSession(dayId, duration, { seed, exclude = [] } = {}) {
 }
 
 function ensureSession(dayId, duration, { regenerate = false } = {}) {
-  const plan = PLANS[dayId];
+  const plan = planFor(dayId);
   if (!plan || plan.rest) return null;
   const key = sessionKeyFor(dayId, duration);
   const expected = duration.kb + duration.band;
@@ -505,18 +578,22 @@ function renderDurationTabs() {
     </button>
   `).join('');
   const d = currentDuration();
-  $('#durationHint').textContent = d.hint;
+  $('#durationHint').textContent = isCali()
+    ? `${d.label} · ${d.min} min · ${d.kb} sans matériel + ${d.band} avec matériel · ${d.sets} séries · repos ${d.rest} s`
+    : d.hint;
 }
 
 /* ---------------------------- Rendu : semaine ---------------------------- */
 
 function doneDaysThisWeek() {
-  const prefix = `${weekKey()}|`;
+  const prefix = isCali() ? `cali|${weekKey()}|` : `${weekKey()}|`;
   const set = new Set();
   Object.keys(state.done).forEach((k) => {
     if (!k.startsWith(prefix)) return;
-    const dayId = k.split('|')[1];
-    if (PLANS[dayId] && !PLANS[dayId].rest) set.add(dayId);
+    const parts = k.split('|');
+    const dayId = parts[0] === 'cali' ? parts[2] : parts[1];
+    const plan = planFor(dayId);
+    if (plan && !plan.rest) set.add(dayId);
   });
   return set;
 }
@@ -529,7 +606,7 @@ function renderWeekStrip() {
   wrap.innerHTML = Object.keys(DOW_LABELS).map((dowStr) => {
     const dow = Number(dowStr);
     const dayId = DAY_BY_DOW[dow === 7 ? 0 : dow];
-    const plan = PLANS[dayId];
+    const plan = planFor(dayId);
     const date = dateForDow(dow);
     const classes = [
       'day-pill',
@@ -564,14 +641,14 @@ function gifTag(ex, cls, altSuffix = '', context = 'card') {
 function exerciseCardHTML(ex, idx, duration, key) {
   const sets = getSets(key, ex.id, duration.sets);
   const doneCount = sets.filter(Boolean).length;
-  const equLabel = ex.equipment === 'kb' ? 'Kettlebell' : 'Bandes';
+  const equLabel = equipmentLabelOf(ex);
   return `
     <article class="ex-card equipment-${ex.equipment} ${doneCount === sets.length ? 'is-complete' : ''}" data-ex="${ex.id}">
       <div class="ex-top">
         ${gifTag(ex, 'ex-gif')}
         <div class="ex-info">
           <div class="ex-badges">
-            <span class="badge ${ex.equipment === 'kb' ? 'kb' : 'band'}">${equLabel}</span>
+            <span class="badge ${badgeClassOf(ex)}" ${ex.gearLabel ? `title="${esc(ex.gearLabel)}"` : ''}>${equLabel}</span>
             <span class="badge soft">${esc(ex.group)}</span>
           </div>
           <h3 class="ex-name">${esc(ex.name)}</h3>
@@ -591,7 +668,7 @@ function exerciseCardHTML(ex, idx, duration, key) {
       ${loadBlockHTML(ex, 'card')}
       <div class="ex-foot">
         <button type="button" class="link-btn" data-act="technique" data-id="${ex.id}">
-          <span aria-hidden="true">ⓘ</span> Technique &amp; charge
+          <span aria-hidden="true">ⓘ</span> Technique &amp; ${ex.mode === 'cali' ? 'niveau' : 'charge'}
         </button>
         <span class="rest-hint">Repos ${duration.rest} s</span>
       </div>
@@ -605,7 +682,8 @@ function nextTrainingDay(fromId) {
   const start = order.indexOf(fromId);
   for (let i = 1; i <= order.length; i++) {
     const id = order[(start + i) % order.length];
-    if (PLANS[id] && !PLANS[id].rest) return id;
+    const candidate = planFor(id);
+    if (candidate && !candidate.rest) return id;
   }
   return 'j1';
 }
@@ -613,13 +691,13 @@ function nextTrainingDay(fromId) {
 function renderSession() {
   const root = $('#sessionRoot');
   const dayId = currentDayId();
-  const plan = PLANS[dayId];
+  const plan = planFor(dayId);
   const duration = currentDuration();
   if (!plan) { root.innerHTML = ''; return; }
 
   if (plan.rest) {
     const nextId = nextTrainingDay(dayId);
-    const next = PLANS[nextId];
+    const next = planFor(nextId);
     root.innerHTML = `
       <div class="rest-card">
         <div class="rest-emoji" aria-hidden="true">🌿</div>
@@ -634,23 +712,32 @@ function renderSession() {
   }
 
   const { key, exercises, total, done, pct } = sessionStats(dayId, duration);
-  const kb = exercises.filter((e) => e.equipment === 'kb');
-  const band = exercises.filter((e) => e.equipment === 'band');
+  const primaryEquip = isCali() ? 'none' : 'kb';
+  const secondaryEquip = isCali() ? 'gear' : 'band';
+  const primary = exercises.filter((e) => e.equipment === primaryEquip);
+  const secondary = exercises.filter((e) => e.equipment === secondaryEquip);
+  const primaryLabel = isCali() ? 'Sans matériel' : 'Kettlebell';
+  const secondaryLabel = isCali() ? 'Avec matériel' : 'Bandes';
+  const primaryBar = isCali() ? 'cali-none' : 'kb';
+  const secondaryBar = isCali() ? 'cali-gear' : 'bd';
   const isToday = DAY_BY_DOW[new Date().getDay()] === dayId;
   const isDone = Boolean(state.done[key]);
   const kIdx = (ex) => exercises.indexOf(ex);
+  const modeShort = MODE_META[state.mode].short;
+  const warm = isCali() ? CALI_WARMUP : WARMUP;
+  const cool = isCali() ? CALI_COOLDOWN : COOLDOWN;
 
-  const kbCards = kb.map((ex) => exerciseCardHTML(ex, kIdx(ex), duration, key)).join('');
-  const bandCards = band.map((ex) => exerciseCardHTML(ex, kIdx(ex), duration, key)).join('');
+  const primaryCards = primary.map((ex) => exerciseCardHTML(ex, kIdx(ex), duration, key)).join('');
+  const secondaryCards = secondary.map((ex) => exerciseCardHTML(ex, kIdx(ex), duration, key)).join('');
 
   root.innerHTML = `
     <div class="session-head">
-      <div class="session-eyebrow"><span class="dot" aria-hidden="true"></span>${esc(plan.day)}${isToday ? ' · Aujourd’hui' : ''} · ${duration.min} min</div>
+      <div class="session-eyebrow"><span class="dot" aria-hidden="true"></span>${esc(plan.day)}${isToday ? ' · Aujourd’hui' : ''} · ${esc(modeShort)}</div>
       <h2>${esc(plan.title)}</h2>
       <p class="session-focus">${esc(plan.focus)}</p>
       <div class="session-meta">
-        <span class="meta-chip ratio-kb"><b>${kb.length}</b> Kettlebell${kb.length > 1 ? 's' : ''} · 70 %</span>
-        <span class="meta-chip ratio-bd"><b>${band.length}</b> Bande${band.length > 1 ? 's' : ''} · 30 %</span>
+        <span class="meta-chip ratio-kb"><b>${primary.length}</b> ${primaryLabel} · 70 %</span>
+        <span class="meta-chip ratio-bd"><b>${secondary.length}</b> ${secondaryLabel} · 30 %</span>
         <span class="meta-chip"><b>${duration.sets}</b> séries</span>
         <span class="meta-chip">Repos ${duration.rest} s</span>
       </div>
@@ -679,29 +766,29 @@ function renderSession() {
         <span class="acc-chev" aria-hidden="true">▾</span>
       </summary>
       <div class="acc-body">
-        <p class="acc-intro">${esc(WARMUP.intro)}</p>
+        <p class="acc-intro">${esc(warm.intro)}</p>
         <ul class="acc-list">
-          ${WARMUP.items.map((it) => `<li><span class="acc-time">${it.t}</span><span><b>${esc(it.title)}</b><span class="d">${esc(it.desc)}</span></span></li>`).join('')}
+          ${warm.items.map((it) => `<li><span class="acc-time">${it.t}</span><span><b>${esc(it.title)}</b><span class="d">${esc(it.desc)}</span></span></li>`).join('')}
         </ul>
       </div>
     </details>
 
-    <section class="block" aria-label="Bloc 1 Kettlebell 70 %">
+    <section class="block" aria-label="Bloc 1 ${primaryLabel} 70 %">
       <div class="block-head">
-        <span class="block-bar kb" aria-hidden="true"></span>
-        <h3>Bloc 1 · Kettlebell<small>70 % · Force &amp; volume</small></h3>
-        <span class="block-count">${kb.length} exo${kb.length > 1 ? 's' : ''}</span>
+        <span class="block-bar ${primaryBar}" aria-hidden="true"></span>
+        <h3>Bloc 1 · ${primaryLabel}<small>70 % · ${isCali() ? 'Poids du corps' : 'Force &amp; volume'}</small></h3>
+        <span class="block-count">${primary.length} exo${primary.length > 1 ? 's' : ''}</span>
       </div>
-      ${kbCards}
+      ${primaryCards}
     </section>
 
-    <section class="block" aria-label="Bloc 2 Bandes élastiques 30 %">
+    <section class="block" aria-label="Bloc 2 ${secondaryLabel} 30 %">
       <div class="block-head">
-        <span class="block-bar bd" aria-hidden="true"></span>
-        <h3>Bloc 2 · Bandes élastiques<small>30 % · Congestion &amp; isolation</small></h3>
-        <span class="block-count">${band.length} exo${band.length > 1 ? 's' : ''}</span>
+        <span class="block-bar ${secondaryBar}" aria-hidden="true"></span>
+        <h3>Bloc 2 · ${secondaryLabel}<small>30 % · ${isCali() ? 'Barre, banc, mur' : 'Congestion &amp; isolation'}</small></h3>
+        <span class="block-count">${secondary.length} exo${secondary.length > 1 ? 's' : ''}</span>
       </div>
-      ${bandCards}
+      ${secondaryCards}
     </section>
 
     <details class="warmup">
@@ -711,9 +798,9 @@ function renderSession() {
         <span class="acc-chev" aria-hidden="true">▾</span>
       </summary>
       <div class="acc-body">
-        <p class="acc-intro">${esc(COOLDOWN.intro)}</p>
+        <p class="acc-intro">${esc(cool.intro)}</p>
         <ul class="acc-list">
-          ${COOLDOWN.items.map((it) => `<li><span class="acc-time">${it.t}</span><span><b>${esc(it.title)}</b><span class="d">${esc(it.desc)}</span></span></li>`).join('')}
+          ${cool.items.map((it) => `<li><span class="acc-time">${it.t}</span><span><b>${esc(it.title)}</b><span class="d">${esc(it.desc)}</span></span></li>`).join('')}
         </ul>
       </div>
     </details>
@@ -756,10 +843,9 @@ function renderWeek() {
   const selected = currentDayId();
   const todayDow = new Date().getDay() === 0 ? 7 : new Date().getDay();
 
-  const rows = Object.keys(DOW_LABELS).map((dowStr) => {
-    const dow = Number(dowStr);
+  const rows = Object.keys(DOW_LABELS).map((dowStr) => {    const dow = Number(dowStr);
     const dayId = DAY_BY_DOW[dow === 7 ? 0 : dow];
-    const plan = PLANS[dayId];
+    const plan = planFor(dayId);
     const date = dateForDow(dow);
     const isRest = plan.rest;
     let exCount = 0;
@@ -782,6 +868,16 @@ function renderWeek() {
       </button>`;
   }).join('');
 
+  const tips = isCali() ? CALI_TIPS : [
+    'Surplus de 250 à 400 kcal par jour : vise +0,25 à +0,5 kg par mois, pas plus.',
+    'Protéines : 1,6 à 2 g par kg de poids de corps, réparties sur 3 à 4 repas.',
+    'Glucides autour des séances : riz, pâtes, pommes de terre, flocons d’avoine.',
+    'Dors 7 à 9 heures : la récupération et les hormones en dépendent.',
+    'Progresse d’un seul paramètre à la fois : +1 répétition OU +2 kg, jamais les deux.',
+    'Bois 2 à 3 litres d’eau par jour, encore plus les jours de séance.',
+    'Le repos n’est pas une option : 3 jours par semaine, tu laisses le muscle pousser.'
+  ];
+
   root.innerHTML = `
     <div class="variant-row" style="margin-bottom:14px">
       <span class="variant-label">Variantes</span>
@@ -792,19 +888,13 @@ function renderWeek() {
         `).join('')}
       </div>
     </div>
-    <p class="muted" style="margin-bottom:12px">Trois rotations pré-construites : passe de A à B ou C pour changer les exercices sans perdre ta progression. La durée sélectionnée (${duration.min} min) s’applique à toutes les séances.</p>
+    <p class="muted" style="margin-bottom:12px">Mode <b>${esc(MODE_META[state.mode].label)}</b> · trois rotations pré-construites : passe de A à B ou C pour changer les exercices sans perdre ta progression. La durée sélectionnée (${duration.min} min) s’applique à toutes les séances.</p>
     ${rows}
     <div class="tips-card">
-      <h3>7 règles de prise de masse</h3>
-      <p>Le programme ne fait que la moitié du travail. L’autre moitié se joue dans l’assiette et le lit.</p>
+      <h3>${isCali() ? '7 règles de progression au poids du corps' : '7 règles de prise de masse'}</h3>
+      <p>${isCali() ? 'La technique et la régularité font la différence, pas la complexité.' : 'Le programme ne fait que la moitié du travail. L’autre moitié se joue dans l’assiette et le lit.'}</p>
       <ul class="tips-list">
-        <li>Surplus de 250 à 400 kcal par jour : vise +0,25 à +0,5 kg par mois, pas plus.</li>
-        <li>Protéines : 1,6 à 2 g par kg de poids de corps, réparties sur 3 à 4 repas.</li>
-        <li>Glucides autour des séances : riz, pâtes, pommes de terre, flocons d’avoine.</li>
-        <li>Dors 7 à 9 heures : la récupération et les hormones en dépendent.</li>
-        <li>Progresse d’un seul paramètre à la fois : +1 répétition OU +2 kg, jamais les deux.</li>
-        <li>Bois 2 à 3 litres d’eau par jour, encore plus les jours de séance.</li>
-        <li>Le repos n’est pas une option : 3 jours par semaine, tu laisses le muscle pousser.</li>
+        ${tips.map((t) => `<li>${esc(t)}</li>`).join('')}
       </ul>
     </div>
     <button type="button" class="offline-row" data-act="offline">
@@ -828,39 +918,64 @@ const libState = { equip: 'all', muscle: 'Tous', query: '' };
 function renderLibrary() {
   const grid = $('#libGrid');
   const equipWrap = $('#libEquip');
-  $all('button', equipWrap).forEach((btn) => {
-    const active = btn.dataset.equip === libState.equip;
-    btn.classList.toggle('is-active', active);
-    btn.setAttribute('aria-selected', String(active));
-  });
+  const isCaliMode = isCali();
+
+  const equipOptions = isCaliMode
+    ? [
+        { id: 'all', label: 'Tout' },
+        { id: 'none', label: 'Sans matériel' },
+        { id: 'gear', label: 'Avec matériel' }
+      ]
+    : [
+        { id: 'all', label: 'Tout' },
+        { id: 'kb', label: 'Kettlebell' },
+        { id: 'band', label: 'Bandes' }
+      ];
+
+  equipWrap.innerHTML = equipOptions.map((opt) => `
+    <button type="button" role="tab" class="seg-btn ${libState.equip === opt.id ? 'is-active' : ''}"
+      aria-selected="${libState.equip === opt.id}" data-equip="${opt.id}">${opt.label}</button>
+  `).join('');
+
+  const muscles = muscleFilters();
+  if (!muscles.includes(libState.muscle)) libState.muscle = 'Tous';
 
   const chips = $('#libMuscles');
-  chips.innerHTML = MUSCLES.map((m) => `
+  chips.innerHTML = muscles.map((m) => `
     <button type="button" class="chip-btn ${libState.muscle === m ? 'is-active' : ''}" data-muscle="${esc(m)}"
       aria-pressed="${libState.muscle === m}">${esc(m)}</button>
   `).join('');
 
   const q = norm(libState.query.trim());
-  const filtered = EXERCISES.filter((ex) => {
+  const filtered = exercisePool().filter((ex) => {
     if (libState.equip !== 'all' && ex.equipment !== libState.equip) return false;
     if (libState.muscle !== 'Tous' && ex.group !== libState.muscle) return false;
     if (!q) return true;
     return norm(ex.name).includes(q) || norm(ex.group).includes(q) || norm(ex.source).includes(q);
   });
 
-  const kbCount = filtered.filter((e) => e.equipment === 'kb').length;
-  $('#libCount').textContent = `${filtered.length} exercice${filtered.length > 1 ? 's' : ''} · ${kbCount} kettlebell · ${filtered.length - kbCount} bandes`;
+  if (isCaliMode) {
+    const noneCount = filtered.filter((e) => e.equipment === 'none').length;
+    $('#libCount').textContent = `Mode Calisthénie · ${filtered.length} exercice${filtered.length > 1 ? 's' : ''} · ${noneCount} sans matériel · ${filtered.length - noneCount} avec matériel`;
+  } else {
+    const kbCount = filtered.filter((e) => e.equipment === 'kb').length;
+    $('#libCount').textContent = `Mode Kettlebell & Bandes · ${filtered.length} exercice${filtered.length > 1 ? 's' : ''} · ${kbCount} kettlebell · ${filtered.length - kbCount} bandes`;
+  }
 
-  grid.innerHTML = filtered.length ? filtered.map((ex) => `
+  grid.innerHTML = filtered.length ? filtered.map((ex) => {
+    const badgeLabel = ex.equipment === 'kb' ? 'KB'
+      : ex.equipment === 'band' ? 'BD'
+      : ex.equipment === 'gear' ? 'AVEC' : 'SANS';
+    return `
     <button type="button" class="lib-card" data-lib="${ex.id}" aria-label="Voir la technique de ${esc(ex.name)}">
       ${gifTag(ex, 'lib-gif')}
       <span class="lib-name">${esc(ex.name)}</span>
       <span class="lib-sub">
         <span class="lib-group">${esc(ex.group)}</span>
-        <span class="badge ${ex.equipment === 'kb' ? 'kb' : 'band'}">${ex.equipment === 'kb' ? 'KB' : 'BD'}</span>
+        <span class="badge ${badgeClassOf(ex)}">${badgeLabel}</span>
       </span>
-    </button>
-  `).join('') : `<p class="empty">Aucun exercice ne correspond à cette recherche.<br>Essaie « rowing », « squat » ou efface les filtres.</p>`;
+    </button>`;
+  }).join('') : `<p class="empty">Aucun exercice ne correspond à cette recherche.<br>Essaie « pompes », « squat » ou efface les filtres.</p>`;
 }
 
 /* ------------------------------- Modale ---------------------------------- */
@@ -887,7 +1002,7 @@ function openGifZoom(ex) {
       <figure class="lightbox-figure">
         ${gifTag(ex, 'lightbox-gif', '', 'modal')}
         <figcaption class="lightbox-caption">
-          <span class="badge ${isBand ? 'band' : 'kb'}">${isBand ? 'Bandes' : 'Kettlebell'}</span>
+          <span class="badge ${badgeClassOf(ex)}">${equipmentLabelOf(ex)}</span>
           <span class="badge soft">${esc(ex.group)}</span>
           <strong>${esc(ex.name)}</strong>
         </figcaption>
@@ -916,8 +1031,9 @@ function openTechnique(id) {
   if (!ex) return;
   const modalRoot = $('#modalRoot');
   const isBand = ex.equipment === 'band';
-  const equipmentLabel = isBand ? 'Bandes élastiques' : 'Kettlebell';
-  const guide = LOAD_GUIDE[ex.equipment];
+  const isCaliEx = ex.mode === 'cali';
+  const equipmentLabel = equipmentLabelOf(ex);
+  const guide = isCaliEx ? CALI_GUIDE : LOAD_GUIDE[ex.equipment];
 
   modalRoot.innerHTML = `
     <div class="modal" id="techModal" role="dialog" aria-modal="true" aria-labelledby="techTitle">
@@ -926,8 +1042,9 @@ function openTechnique(id) {
         <div class="sheet-head">
           <div>
             <div class="ex-badges">
-              <span class="badge ${isBand ? 'band' : 'kb'}">${equipmentLabel}</span>
+              <span class="badge ${badgeClassOf(ex)}">${equipmentLabel}</span>
               <span class="badge soft">${esc(ex.group)}</span>
+              ${ex.gearLabel ? `<span class="badge soft">${esc(ex.gearLabel)}</span>` : ''}
               ${ex.proxy ? '<span class="badge proxy">démo proche</span>' : ''}
             </div>
             <h2 id="techTitle">${esc(ex.name)}</h2>
@@ -958,7 +1075,7 @@ function openTechnique(id) {
         </div>
 
         <div class="info-block ${isBand ? 'band-accent' : ''}">
-          <h3>Quelle charge choisir ?</h3>
+          <h3>${isCaliEx ? 'Quel niveau choisir ?' : 'Quelle charge choisir ?'}</h3>
           <div class="load-note"><b>Pour cet exercice :</b> ${esc(ex.charge)}</div>
           <div class="load-list" style="margin-top:9px">
             ${guide.map((g) => `<div class="load-item"><b>${esc(g.name)}</b><span>${esc(g.use)}</span></div>`).join('')}
@@ -1051,7 +1168,7 @@ function setDuration(min) {
 }
 
 function selectDay(dayId) {
-  if (!PLANS[dayId]) return;
+  if (!planFor(dayId)) return;
   state.selectedDay = dayId;
   state.selectedDayDate = dateKey();
   saveState();
@@ -1072,10 +1189,41 @@ function setVariant(variant) {
   toast(`Variante ${variant} chargée`);
 }
 
+function setMode(mode) {
+  if (!['iron', 'cali'].includes(mode) || mode === state.mode) return;
+  state.mode = mode;
+  libState.equip = 'all';
+  libState.muscle = 'Tous';
+  libState.query = '';
+  saveState();
+  renderAll();
+  if (!$('#view-biblio').hidden) renderLibrary();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  toast(mode === 'cali' ? 'Mode calisthénie activé' : 'Mode kettlebell & bandes activé');
+}
+
+function renderModeSwitch() {
+  const meta = MODE_META[state.mode];
+  document.documentElement.dataset.mode = state.mode;
+  document.title = state.mode === 'cali'
+    ? 'IronBand — Calisthénie'
+    : 'IronBand — Prise de masse Kettlebell & Bandes';
+  const subtitle = $('#brandSubtitle');
+  if (subtitle) {
+    subtitle.innerHTML = `<span class="sub-full">${esc(meta.subtitle)}</span><span class="sub-short">${esc(meta.subtitleShort)}</span>`;
+  }
+  $all('.mode-btn').forEach((btn) => {
+    const active = btn.dataset.mode === state.mode;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
+}
+
 function varySession() {
   const dayId = currentDayId();
   const duration = currentDuration();
-  if (!PLANS[dayId] || PLANS[dayId].rest) return;
+  const plan = planFor(dayId);
+  if (!plan || plan.rest) return;
   const previous = ensureSession(dayId, duration).ids.slice();
   ensureSession(dayId, duration, { regenerate: true });
   const next = state.sessions[sessionKeyFor(dayId, duration)].ids;
@@ -1097,7 +1245,7 @@ function swapExercise(index) {
   const oldId = sess.ids[index];
   const oldEx = byId[oldId];
   if (!oldEx) return;
-  const pool = EXERCISES.filter((e) =>
+  const pool = exercisePool().filter((e) =>
     e.equipment === oldEx.equipment && e.focus === oldEx.focus && !sess.ids.includes(e.id)
   );
   if (!pool.length) {
@@ -1136,7 +1284,7 @@ function toggleSet(card, button, setIndex) {
 function validateSession() {
   const dayId = currentDayId();
   const duration = currentDuration();
-  const plan = PLANS[dayId];
+  const plan = planFor(dayId);
   if (!plan || plan.rest) return;
   const key = sessionKeyFor(dayId, duration);
   const stats = sessionStats(dayId, duration);
@@ -1410,7 +1558,7 @@ function releaseGuidedWakeLock() {
 
 function startGuided() {
   const dayId = currentDayId();
-  const plan = PLANS[dayId];
+  const plan = planFor(dayId);
   if (!plan || plan.rest) return;
   closeModal();
   closeTimerPanel();
@@ -1544,12 +1692,12 @@ function renderGuided() {
   }
 
   const dur = guided.duration;
-  const plan = PLANS[guided.dayId];
+  const plan = planFor(guided.dayId);
   const ex = guided.exercises[guided.index];
   const total = dur.sets * guided.exercises.length;
   const done = guidedDoneCount();
   const pct = total ? Math.round((done / total) * 100) : 0;
-  const equLabel = ex.equipment === 'kb' ? 'Kettlebell' : 'Bandes';
+  const equLabel = equipmentLabelOf(ex);
 
   const top = `
     <div class="guided-top">
@@ -1567,7 +1715,7 @@ function renderGuided() {
     body = `
       <div class="guided-body">
         <div class="guided-badges">
-          <span class="badge ${ex.equipment === 'kb' ? 'kb' : 'band'}">${equLabel}</span>
+          <span class="badge ${badgeClassOf(ex)}">${equLabel}</span>
           <span class="badge soft">${esc(ex.group)}</span>
         </div>
         ${gifTag(ex, 'guided-gif', '', 'guided')}
@@ -1849,6 +1997,7 @@ async function handleInstallClick() {
 /* ----------------------------- Rendu global ------------------------------ */
 
 function renderAll() {
+  renderModeSwitch();
   renderDurationTabs();
   renderWeekStrip();
   renderSession();
@@ -1891,6 +2040,9 @@ function bindEvents() {
         break;
       case 'variant':
         setVariant(target.dataset.variant);
+        break;
+      case 'mode':
+        setMode(target.dataset.mode);
         break;
       case 'vary':
         varySession();
