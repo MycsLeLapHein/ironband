@@ -4,6 +4,8 @@
 
 Application web installable (PWA) pour la prise de masse et le renforcement au poids du corps. 100 % statique : HTML, CSS, JavaScript, sans build ni dépendance. Prête pour GitHub Pages et l’installation depuis Google Chrome sur Android.
 
+**En ligne :** https://mycslelaphein.github.io/Ironband/ (l’URL Pages respecte la casse du nom du dépôt).
+
 ---
 
 ## 1. Deux modes, une seule app
@@ -105,7 +107,7 @@ Les démonstrations viennent de `https://raw.githubusercontent.com/hasaneyldrm/e
 1. Crée un dépôt public (par exemple `ironband`).
 2. Dépose **tout le contenu de ce dossier** à la racine.
 3. **Settings → Pages → Deploy from a branch → `main` / `/ (root)` → Save**.
-4. Ouvre `https://<pseudo>.github.io/ironband/` en **HTTPS**.
+4. Ouvre `https://<pseudo>.github.io/Ironband/` en **HTTPS**. L’URL Pages respecte la casse du nom du dépôt : `/Ironband/` et non `/ironband/`.
 
 ### Mise à jour
 
