@@ -243,6 +243,59 @@ main { display: block; }
 }
 .install-btn:active { transform: scale(.97); }
 
+/* ============================ Mode switch ============================= */
+
+.mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+
+.mode-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 56px;
+  padding: 9px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--muted);
+  text-align: left;
+  transition: border-color .18s ease, background .18s ease;
+}
+
+.mode-ic {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: .03em;
+}
+.mode-ic-iron { background: linear-gradient(135deg, #ffb02e, #ff7a2f); color: #1a1206; }
+.mode-ic-cali { background: linear-gradient(135deg, #34d399, #0ea5a4); color: #04231a; }
+
+.mode-txt { min-width: 0; }
+.mode-txt b { display: block; font-size: 11.5px; line-height: 1.2; color: var(--text); }
+.mode-txt small { display: block; margin-top: 2px; font-size: 9px; color: var(--muted-2); line-height: 1.2; }
+
+.mode-btn.is-active[data-mode="iron"] {
+  border-color: rgba(255, 176, 46, .55);
+  background: linear-gradient(135deg, rgba(255, 176, 46, .13), rgba(91, 140, 255, .08));
+}
+.mode-btn.is-active[data-mode="iron"] .mode-txt b { color: #ffd28a; }
+
+.mode-btn.is-active[data-mode="cali"] {
+  border-color: rgba(52, 211, 153, .55);
+  background: linear-gradient(135deg, rgba(52, 211, 153, .14), rgba(34, 211, 238, .09));
+}
+.mode-btn.is-active[data-mode="cali"] .mode-txt b { color: #7ef0c7; }
+
 /* =============================== Quote ================================ */
 
 .quote {
@@ -2235,6 +2288,133 @@ body.guided-open .toast { display: none !important; }
   .brand-text h1 { font-size: 20px; }
   .topbar { padding-bottom: 9px; }
 }
+
+/* ======================= Thème Calisthénie ========================== */
+
+html[data-mode="cali"] {
+  --amber: #34d399;
+  --orange: #0ea5a4;
+  --kb-grad: linear-gradient(135deg, #34d399 0%, #0ea5a4 100%);
+  --band-grad: linear-gradient(135deg, #22d3ee 0%, #0ea5a4 100%);
+}
+
+html[data-mode="cali"] body {
+  background:
+    radial-gradient(900px 420px at 12% -8%, rgba(52, 211, 153, .13), transparent 60%),
+    radial-gradient(760px 420px at 92% -4%, rgba(34, 211, 238, .12), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+}
+
+html[data-mode="cali"] .brand-band {
+  background: linear-gradient(100deg, #34d399 5%, #22d3ee 95%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+html[data-mode="cali"] .logo-img {
+  box-shadow: 0 0 0 2px rgba(52, 211, 153, .4), 0 6px 16px rgba(0, 0, 0, .45);
+}
+html[data-mode="cali"] .install-btn {
+  border-color: rgba(52, 211, 153, .45);
+  background: rgba(52, 211, 153, .1);
+  color: #7ef0c7;
+}
+html[data-mode="cali"] .dice-btn {
+  border-color: rgba(52, 211, 153, .5);
+  background: rgba(52, 211, 153, .08);
+  color: #7ef0c7;
+}
+html[data-mode="cali"] .guided-primary {
+  background: linear-gradient(135deg, #34d399, #0ea5a4);
+  color: #04231a;
+  box-shadow: 0 12px 30px rgba(52, 211, 153, .25);
+}
+html[data-mode="cali"] .primary-btn { color: #04231a; }
+html[data-mode="cali"] .session-head::after {
+  background: radial-gradient(320px 140px at 100% 0%, rgba(52, 211, 153, .14), transparent 70%);
+}
+html[data-mode="cali"] .intention {
+  border-left-color: rgba(52, 211, 153, .6);
+  background: rgba(52, 211, 153, .05);
+}
+html[data-mode="cali"] .quote {
+  background: linear-gradient(120deg, rgba(52, 211, 153, .1), rgba(34, 211, 238, .08)), var(--card);
+}
+html[data-mode="cali"] .meta-chip.ratio-kb { color: #7ef0c7; border-color: rgba(52, 211, 153, .28); }
+html[data-mode="cali"] .meta-chip.ratio-bd { color: #a5f3fc; border-color: rgba(34, 211, 238, .28); }
+html[data-mode="cali"] .timer-fab { border-color: rgba(52, 211, 153, .35); color: #7ef0c7; }
+html[data-mode="cali"] .offline-btn { color: #7ef0c7; }
+html[data-mode="cali"] .week-chip { border-color: rgba(52, 211, 153, .35); }
+html[data-mode="cali"] .day-pill.is-selected { border-color: #34d399; background: rgba(52, 211, 153, .09); }
+html[data-mode="cali"] .day-pill.is-today::after { background: #34d399; }
+html[data-mode="cali"] .week-row.is-today { border-color: rgba(52, 211, 153, .5); }
+html[data-mode="cali"] .week-row.is-selected { box-shadow: inset 0 0 0 1px rgba(52, 211, 153, .35); }
+html[data-mode="cali"] .chip-btn.is-active {
+  background: rgba(52, 211, 153, .11);
+  border-color: rgba(52, 211, 153, .45);
+  color: #7ef0c7;
+}
+html[data-mode="cali"] .seg-sm .seg-btn.is-active {
+  color: #7ef0c7;
+  box-shadow: inset 0 0 0 1px rgba(52, 211, 153, .5);
+}
+html[data-mode="cali"] .variant-switch button.is-active {
+  color: #7ef0c7;
+  box-shadow: inset 0 0 0 1px rgba(52, 211, 153, .35);
+}
+html[data-mode="cali"] .timer-quick button.is-active {
+  border-color: rgba(52, 211, 153, .5);
+  color: #7ef0c7;
+  background: rgba(52, 211, 153, .08);
+}
+html[data-mode="cali"] .last-load {
+  border-color: rgba(52, 211, 153, .18);
+  background: rgba(52, 211, 153, .07);
+  color: #d8efe7;
+}
+html[data-mode="cali"] .last-load .ll-date { color: #8fbfae; }
+html[data-mode="cali"] .last-load b { color: #7ef0c7; }
+html[data-mode="cali"] .guided-rest-actions .plus {
+  background: rgba(52, 211, 153, .1);
+  border-color: rgba(52, 211, 153, .35);
+  color: #7ef0c7;
+}
+html[data-mode="cali"] .guided {
+  background:
+    radial-gradient(560px 300px at 88% -12%, rgba(52, 211, 153, .14), transparent 62%),
+    radial-gradient(480px 280px at 6% 108%, rgba(34, 211, 238, .1), transparent 62%),
+    #090b0f;
+}
+html[data-mode="cali"] .load-block.cali .load-chip.is-active {
+  border-color: rgba(52, 211, 153, .55);
+  background: rgba(52, 211, 153, .12);
+  color: #7ef0c7;
+}
+
+.badge.cali-none { background: rgba(52, 211, 153, .14); color: #7ef0c7; }
+.badge.cali-gear { background: rgba(34, 211, 238, .14); color: #a5f3fc; }
+
+.block-bar.cali-none { background: var(--kb-grad); }
+.block-bar.cali-gear { background: var(--band-grad); }
+
+.ex-card.equipment-gear .set-btn.is-done { background: var(--band-grad); color: #04231a; }
+.ex-card.equipment-gear .link-btn { color: #a5f3fc; }
+.ex-card.equipment-gear .load-chip.is-active {
+  border-color: rgba(34, 211, 238, .6);
+  background: rgba(34, 211, 238, .12);
+  color: #a5f3fc;
+}
+.load-block.cali .load-title { color: #7ef0c7; }
+
+@media (max-width: 360px) {
+  .mode-btn { min-height: 52px; padding: 8px; gap: 7px; }
+  .mode-ic { width: 30px; height: 30px; font-size: 8px; }
+  .mode-txt b { font-size: 10.5px; }
+  .mode-txt small { font-size: 8px; }
+}
+
+/* ============================ Responsive ============================== */
 
 @media (min-width: 560px) {
   .app { padding-left: 20px; padding-right: 20px; }
